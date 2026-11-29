@@ -1,18 +1,41 @@
-﻿from machine import Pin
+from machine import Pin
 from umqtt.simple import MQTTClient
-import network, time, dht
+import dht
+import network
+import time
 
-wlan = network.WLAN(network.STA_IF)
-wlan.active(True)
-wlan.connect("YOUR_WIFI_SSID", "YOUR_WIFI_PASS")
-while not wlan.isconnected(): time.sleep(1)
+WIFI_SSID = "YOUR_WIFI_SSID"
+WIFI_PASS = "YOUR_WIFI_PASS"
+BROKER = "YOUR_PI_IP"
+NODE = "dht22"
 
-d = dht.DHT22(Pin(4))
-c = MQTTClient("esp32-dht", "YOUR_PI_IP")
-c.connect()
+
+def connect_wifi():
+    wlan = network.WLAN(network.STA_IF)
+    wlan.active(True)
+    if not wlan.isconnected():
+        wlan.connect(WIFI_SSID, WIFI_PASS)
+        for _ in range(60):
+            if wlan.isconnected():
+                return wlan
+            time.sleep(1)
+    return wlan if wlan.isconnected() else None
+
+
+wlan = connect_wifi()
+if wlan is None:
+    raise RuntimeError("WiFi connection failed")
+
+dht = dht.DHT22(Pin(4))
+client = MQTTClient(f"esp32-{NODE}", BROKER)
+client.connect()
 
 while True:
-    d.measure()
-    c.publish("hydro/zone1/temp", str(d.temperature()))
-    c.publish("hydro/zone1/humidity", str(d.humidity()))
+    try:
+        dht.measure()
+        prefix = f"hydromycodo/sensors/{NODE}/"
+        client.publish(prefix + "temp", str(dht.temperature()))
+        client.publish(prefix + "humidity", str(dht.humidity()))
+    except Exception:
+        pass
     time.sleep(30)

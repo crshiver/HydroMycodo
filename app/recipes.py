@@ -1,20 +1,50 @@
-﻿import json, time, threading
-from datetime import datetime
+import json
+import threading
+import time
 
-RECIPES = {
-    "DWC Lettuce":   {"ph": 5.8, "ec": 1.2, "duration_weeks": 6},
-    "NFT Basil":     {"ph": 6.0, "ec": 1.4, "duration_weeks": 8},
-    "Aeroponics":    {"ph": 5.7, "ec": 1.6, "duration_weeks": 10},
-    "Soil Cannabis Veg":  {"ph": 6.2, "ec": 1.3, "duration_weeks": 4},
-    "Soil Cannabis Flower": {"ph": 6.5, "ec": 2.0, "duration_weeks": 9},
+from . import state
+from .config import RECIPE_FILE
+DEFAULT_RECIPES = {
+    "DWC Lettuce": {"ph": 5.8, "ec": 1.2, "weeks": 6},
+    "NFT Basil": {"ph": 6.0, "ec": 1.4, "weeks": 8},
 }
+START_TIME = time.time()
 
-current_recipe = "DWC Lettuce"
+
+def load_recipes():
+    try:
+        with RECIPE_FILE.open(encoding="utf-8-sig") as handle:
+            return json.load(handle)
+    except (OSError, ValueError):
+        return dict(DEFAULT_RECIPES)
+
+
+def save_recipe(name, ph, ec, weeks):
+    if not name or not name.strip() or weeks <= 0:
+        raise ValueError("invalid recipe")
+    recipes = load_recipes()
+    recipes[name.strip()] = {"ph": ph, "ec": ec, "weeks": weeks}
+    with RECIPE_FILE.open("w", encoding="utf-8") as handle:
+        json.dump(recipes, handle, indent=2)
+        handle.write("\n")
+
+
+def current_recipe():
+    return state.value("system/recipe", "None")
+
 
 def scheduler():
     while True:
-        sensors["system/recipe"]["value"] = current_recipe
-        sensors["system/week"]["value"] = int((time.time() - start_time) // (7*86400)) + 1
+        name = current_recipe()
+        recipe = load_recipes().get(name, {})
+        state.update("system/recipe", name)
+        state.update("system/week", int((time.time() - START_TIME) // (7 * 86400)) + 1)
+        if "ph" in recipe:
+            state.update("target/ph", recipe["ph"])
+        if "ec" in recipe:
+            state.update("target/ec", recipe["ec"])
         time.sleep(3600)
 
-threading.Thread(target=scheduler, daemon=True).start()
+
+def start_recipes():
+    threading.Thread(target=scheduler, name="recipes", daemon=True).start()

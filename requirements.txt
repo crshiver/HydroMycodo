@@ -1,9 +1,8 @@
-﻿Flask-SQLAlchemy==3.0.5
+Flask>=3.0,<4
+Flask-SQLAlchemy==3.0.5
+SQLAlchemy>=2.0,<2.1
 flask-login==0.6.3
+paho-mqtt>=2.0,<3
+requests>=2.31,<3
 simple-pid==2.0.1
-adafruit-circuitpython-dht
-adafruit-circuitpython-shtc3
-adafruit-circuitpython-bme680
-adafruit-circuitpython-scd4x
-adafruit-circuitpython-ccs811
-smbus2
+gunicorn>=22,<24

@@ -1,0 +1,9 @@
+-r requirements.txt
+RPi.GPIO>=0.7
+adafruit-circuitpython-dht
+adafruit-circuitpython-shtc3
+adafruit-circuitpython-sht4x
+adafruit-circuitpython-bme680
+adafruit-circuitpython-scd4x
+adafruit-circuitpython-ccs811
+adafruit-circuitpython-ads1x15

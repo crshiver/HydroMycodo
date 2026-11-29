@@ -1,0 +1,8 @@
+__pycache__/
+*.py[cod]
+.venv/
+.env
+data/
+*.db
+calibration.txt
+app/static/latest.jpg

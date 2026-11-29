@@ -1,175 +1,103 @@
+# HydroMycodo
 
+Modular Raspberry Pi + ESP32 greenhouse/hydroponics controller (v2.2).
 
-🚀 HydroMycodo
+Runs a Flask web UI, an MQTT sensor collector, SQLite history, recipes, PID control,
+and optional camera/alerting. Everything runs locally; there is no telemetry,
+phone-home, or cloud dependency.
 
-Modular Raspberry Pi + ESP32 Automation Platform (Early Alpha)
+## What works
 
-HydroMycodo is an open-source greenhouse automation framework designed to be modular, flexible, and easy to extend. The project is in early alpha and currently focuses on the core foundations:
-	•	Raspberry Pi backend
-	•	MQTT communication
-	•	ESP32 sensor/actuator nodes
-	•	Simple on/off control of pumps (via SSR or relay)
-	•	Basic install scripts
+- Web login dashboard with live sensor tiles, recipe editor, 7-day graphs, PID status.
+- MQTT ingestion from ESP32 nodes and an HTTP endpoint for actuator commands.
+- Local Pi sensors (DHT22, SHTC3/SHT4x, BME680, SCD4x, CCS811) when hardware is present.
+- PID dosing/relay control, pH calibration helper, Pushover alerts, camera AI diagnosis.
+  These are optional and disabled by default.
+- Native systemd install or Docker Compose (app + Mosquitto broker).
 
-This README explains the current state, what works, and where we’re headed.
+## Install
 
-⸻
+Native (Raspberry Pi):
 
-✅ Current Capabilities (Early Alpha)
-
-🧠 Raspberry Pi Backend
-	•	Python backend (app.py)
-	•	Connects to Mosquitto (MQTT)
-	•	Receives sensor data from ESP32 nodes
-	•	Sends actuator commands back to nodes
-	•	Can run as:
-	•	Systemd service (hydromycodo.service)
-	•	Docker container (Dockerfile + docker-compose)
-
-📡 MQTT Communication
-
-Clear topic structure:
-	•	Sensor publish:
-hydromycodo/sensors/<node>/<type>
-	•	Actuator control:
-hydromycodo/actuators/<zone>/<device>/set
-
-🔌 ESP32 Nodes
-
-Included example firmware supports:
-	•	WiFi + MQTT
-	•	Reading sensors (e.g. temp/humidity)
-	•	Controlling pumps via SSR or relay
-	•	Simple ON/OFF commands via MQTT
-
-🔧 Installers
-	•	install.sh (native Pi install)
-	•	install-docker.sh (Docker install)
-
-🗂 Repository Layout
-
-app/               # Python backend modules
-app.py             # Backend entry point
-esp32_firmware/    # ESP32 example code
-Dockerfile         # Backend container build
-docker-compose.yml # Backend + MQTT stack
-docker/            # Mosquitto config
-install.sh         # Native Pi install
-install-docker.sh  # Docker install
-hydromycodo.service# Systemd service
-
-HydroMycodo is fully operational for basic MQTT-based environmental monitoring and pump control.
-
-⸻
-
-⚠️ Not Yet Implemented (Planned)
-
-The following features are not implemented yet:
-	•	Full web dashboard
-	•	User accounts / authentication
-	•	Historical charts / data visualization
-	•	Automation rules engine
-	•	PID nutrient/pH dosing
-	•	pH/EC calibration tools
-	•	Camera integration
-	•	AI plant-health analysis
-	•	OTA firmware updates
-	•	Nutrient recipe editor
-	•	Multi-zone management UI
-	•	Community data sharing
-
-These features are part of the long-term vision but are not available yet.
-
-⸻
-
-🧭 Roadmap (Help Wanted)
-
-HydroMycodo’s vision is a full modular automation system.
-We are actively looking for contributors in the following areas:
-
-🔹 Phase 1 — Core System (In Progress)
-	•	Modular backend (FastAPI/Flask)
-	•	Stable MQTT handling
-	•	Node registry (online/offline)
-	•	Local sensor support (DHT22/BME/BME680)
-	•	SQLite data logging
-	•	Minimal dashboard
-
-🔹 Phase 2 — Automation
-	•	Rules engine (threshold-based)
-	•	PID dosing control
-	•	pH/EC calibration workflows
-	•	Alert system (Pushover/Telegram)
-
-🔹 Phase 3 — UI/UX
-	•	Full dashboard (dark mode)
-	•	Live sensor tiles
-	•	Historical graphs
-	•	Configuration pages
-	•	Recipe builder
-
-🔹 Phase 4 — Advanced Features
-	•	Camera snapshots
-	•	AI plant-health detection
-	•	Long-term analytics
-	•	Optional cloud sync
-
-🔹 Phase 5 — OTA & Cloud
-	•	Pi and ESP32 OTA updates
-	•	Encrypted backups
-	•	Multi-site deployments
-
-Contributors for Python, MQTT, FastAPI, frontend, ESP32, and ML/AI are especially welcome.
-
-⸻
-
-👋 Contributing
-
-Ways to help:
-	•	Add code to backend or ESP32 firmware
-	•	Improve Docker or systemd deployments
-	•	Build UI pages or graphs
-	•	Add support for new sensors/actuators
-	•	Write documentation
-	•	Open issues with suggestions or bugs
-
-Any contribution—small or large—is appreciated.
-
-⸻
-
-📥 Installation
-
-Raspberry Pi (native)
-
+```bash
 curl -sSL https://raw.githubusercontent.com/crshiver/HydroMycodo/main/install.sh | bash
+```
 
-Docker (Pi or Linux)
+Docker (Linux/Pi):
 
+```bash
 curl -sSL https://raw.githubusercontent.com/crshiver/HydroMycodo/main/install-docker.sh | bash
+```
 
-After installation, open:
+Open `http://<pi-ip>:8000`. The installer generates a random admin password and
+prints it; change `ADMIN_PASSWORD` in `.env` and restart to rotate it. Docker cannot access Pi GPIO/I2C
+hardware, so local sensors, PID, and camera stay disabled there by default.
 
-http://<pi-ip>:8000
+Manual start:
 
+```bash
+python3 -m venv .venv && . .venv/bin/activate
+pip install -r requirements-pi.txt   # or requirements.txt off-Pi
+python -m app                        # dev server
+gunicorn --workers 1 --bind 0.0.0.0:8000 wsgi:application
+```
 
-⸻
+## MQTT topics
 
-📜 License
+- Sensors: `hydromycodo/sensors/<node>/<type>` (e.g. `.../dht22/temp`).
+- Actuator commands: `hydromycodo/actuators/<zone>/<device>/set`, payload `on` or `off`.
 
-MIT License — free for personal and commercial use.
+Send a command with a logged-in POST:
 
-⸻
+```bash
+curl -X POST -u admin:<password> -d state=on \
+  http://<pi-ip>:8000/api/actuator/zone1/pump
+```
 
-❤️ Acknowledgements
+Mosquitto is configured for anonymous LAN access only. Do not expose port 1883
+to the internet without enabling authentication.
 
-Inspired by systems like Mycodo and Home Assistant, but aiming to remain lightweight, modular, and fully open-source.
+## Configuration
 
-⸻
+All settings are environment variables (put them in `.env` for the systemd or
+Compose install):
 
-If you’d like, I can also generate:
-	•	ROADMAP.md
-	•	CONTRIBUTING.md
-	•	Architecture diagrams (PNG/SVG)
-	•	ESP32 example nodes (sensor_node_v1, pump_node_v1)
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `SECRET_KEY` | random per start | Flask signing key; set it to keep sessions across restarts |
+| `ADMIN_USER` / `ADMIN_PASSWORD` | `admin` / generated | Initial login; password is hashed on first run |
+| `MQTT_HOST` / `MQTT_PORT` | `localhost` / `1883` | Broker address |
+| `HYDRO_DATA_DIR` | repo `data/` | SQLite databases |
+| `HYDRO_BACKGROUNDS` | off | Start MQTT/sensor/background threads |
+| `HYDRO_LOCAL_SENSORS`, `HYDRO_MQTT` | on | Local readers / MQTT subscription |
+| `HYDRO_PID`, `HYDRO_CAMERA`, `HYDRO_ALERTS` | off | Optional controllers/services |
+| `HYDRO_ENABLE_OTA` | off | Enable the authenticated `git pull --ff-only` button |
+| `PUSHOVER_USER` / `PUSHOVER_TOKEN` | empty | Pushover credentials for alerts |
+| `CAMERA_MODEL` | `yolov8n-plant-disease.pt` | YOLO model for camera diagnosis |
 
-Just tell me what you want next.
+PID relays default to GPIO 17, 27, 22, 23, 25 (heater) and 24 (fan). Override
+controller `index` with `HYDRO_PID_<index>=<topic>:<setpoint>:<pin>`.
+Camera support needs `picamera2` from apt plus `requirements-camera.txt`.
+
+## Layout
+
+```
+app/                 Flask app, services, templates
+esp32_firmware/      Example MicroPython sensor/actuator nodes
+docker/              Mosquitto configuration
+requirements.txt     Core Python dependencies
+requirements-pi.txt  Pi hardware dependencies
+wsgi.py              Gunicorn entry point
+tests/               Unit tests
+```
+
+## Tests
+
+```bash
+python3 -m pip install -r requirements.txt
+python3 -m unittest discover -s tests -v
+```
+
+## License
+
+GPL-3.0. See [LICENSE](LICENSE).
